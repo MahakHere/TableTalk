@@ -1,0 +1,15 @@
+.footer{
+    display:flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    align-items: center;
+    background: rgba(20, 20, 40, 0.9);;
+    color:white;
+    height:80px;
+}
+
+.brandname img{
+    height:auto;
+    width:170px;
+    object-fit: contain;
+}

@@ -1,0 +1,46 @@
+.hero{
+    min-height: 100vh;
+}
+
+.herosec-img{
+    height:50vh;
+    width:100%;
+    background-image: url("heroimg.avif");
+    background-position: center;
+}
+
+.hero-section{
+    height:auto;
+    display:flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    color:black;
+    margin-top:30px;
+}
+
+.hero-btns{
+    display: flex;
+    justify-content:center;
+    margin-top: 25px;  
+}
+
+.hero-signup{
+    padding:10px;
+    background-color: #648BFA;
+    text-decoration: none;
+    color:white;
+    border-radius: 5px;
+    margin-right:10px;
+}
+
+.hero-demo{
+    padding:10px;
+    background-color: #648BFA;
+    text-decoration: none;
+    color:white;
+    border-radius:5px;
+}
