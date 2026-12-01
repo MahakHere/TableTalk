@@ -1,8 +1,10 @@
 import {useState} from "react"
 import "./signup.css"
+import {useNavigate} from "react-router-dom"
 
 function Signup(){
     const [email, setEmail] = useState("")
+    const navigate = useNavigate()
 
     const handleSubmit = async (e) =>{
         e.preventDefault()
@@ -24,14 +26,20 @@ function Signup(){
             )
 
             const data = await response.json()
-            console.log(data)
+            
+            if(!response.ok || !data.success){
+                console.log(data.message)
+                return
+            }
+
+            navigate("/signup/verify-otp",{
+                state:{
+                    email: email.trim().toLowerCase()
+                }
+            })
         }
         catch(error){
             console.log("error:signup.jsx")
-            res.status(500).json({
-                success: false,
-                message:"Internal server error"
-            })
         }
     }
 

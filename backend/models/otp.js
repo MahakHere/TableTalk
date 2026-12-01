@@ -22,6 +22,11 @@ const otpSchema = new mongoose.Schema({
     attempts:{
         type:Number,
         default:0
+    },
+
+    verifiedAt:{
+        type:Date,
+        default:null
     }
 })
 

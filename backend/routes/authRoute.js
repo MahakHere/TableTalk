@@ -60,4 +60,82 @@ router.post("/auth/check-email", async(req, res)=>{
     }
 })
 
+//route to check whether otp is correct or not
+router.post("/auth/verify-otp", async(req, res)=>{
+    try{
+        const {enteredOTP, email} = req.body
+
+        //validate the input
+        if(typeof(email) != "string" || typeof(enteredOTP) != "string" || !/^\d{6}$/.test(enteredOTP)){
+            return res.status(400).json({
+                sucsess:false,
+                message:"Type of input is not valid"
+            })
+        }
+
+        //find the hashed otp in the database using email
+        const otpRecord = await Otp.findOne({email:email})
+
+        if(!otpRecord){
+            return res.status(400).json({
+                success:false,
+                message:"OTP not found or expired"
+            })
+        }
+
+        //check expiry
+        if(otpRecord.expiresAt.getTime() <= Date.now()){
+            return res.status(400).json({
+                success:false,
+                message:"OTP has expired.Try again by resending the otp"
+            })
+        }
+
+        //number of incorrect attempts
+        if(otpRecord.attempts >= 5){
+            return res.status(429).json({
+                success:false,
+                message:"TOO many attempts.Try again by resending the otp."
+            })
+        }
+
+        //match entered otp with hashed otp
+        const isMatch = await bcrypt.compare(enteredOTP, otpRecord.otpHash)
+
+        //did not matched
+        if(!isMatch){
+            await Otp.updateOne(
+                {_id:otpRecord._id}, 
+                {$inc:{attempts:1}}
+            )
+
+            return res.status(400).json({
+                success:false,
+                message:"OTP did not match.Please try again."
+            })
+        }
+
+        otpRecord.verifiedAt = new Date();
+
+        // Allow 10 minutes to complete signup
+        otpRecord.expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+        await otpRecord.save();
+
+        //matched
+        return res.status(200).json({
+            success:true,
+            message:"OTP successfully matched."
+        })
+
+    }catch(error){
+        console.log("OTP Verification error: ", error)
+        return res.status(500).json({
+            success:false,
+            message:"Internal server error"
+        })
+    }
+    
+})
+
 module.exports = router

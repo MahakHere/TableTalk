@@ -3,6 +3,8 @@ import Landing from "./pages/landing.jsx";
 import Login from "./pages/login.jsx";
 import Signup from "./pages/signup.jsx";
 import Dashboard from "./pages/dashboard.jsx";
+import VerifyOTP from "./pages/verifyotp.jsx"
+import SignupForm from "./pages/signupFrom.jsx"
 
 function App() {
   return (
@@ -12,6 +14,8 @@ function App() {
         <Route path="/login" element={<Login/>}></Route>
         <Route path="/signup" element={<Signup/>}></Route>
         <Route path="/dashboard" element={<Dashboard/>}></Route>
+        <Route path="/signup/verify-otp" element={<VerifyOTP/>}></Route>
+        <Route path="/signup/signup-form" element={<SignupForm/>}></Route>
       </Routes>
     </BrowserRouter>
   )
