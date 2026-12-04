@@ -1,9 +1,11 @@
 import {useState} from "react"
 import "./signup.css"
 import {useNavigate} from "react-router-dom"
+import Alert from "../components/alert"
 
 function Signup(){
     const [email, setEmail] = useState("")
+    const [alert, setAlert] = useState(null)
     const navigate = useNavigate()
 
     const handleSubmit = async (e) =>{
@@ -28,7 +30,10 @@ function Signup(){
             const data = await response.json()
             
             if(!response.ok || !data.success){
-                console.log(data.message)
+                setAlert({
+                    title:"Account already exists.",
+                    message:data.message
+                })
                 return
             }
 
@@ -39,11 +44,30 @@ function Signup(){
             })
         }
         catch(error){
-            console.log("error:signup.jsx")
+            setAlert({
+                title:"Something Went wrong!",
+                message:"Unable to connect to server, please try again."
+            })
+            console.log(error)
         }
     }
 
     return(
+
+        <>
+
+        {alert && <Alert
+        title={alert.title}
+        message={alert.message}
+        onClose={()=>{
+            setAlert(null)
+        }}
+        confirmText="Login"
+        onConfirm={()=>{
+            setAlert(null)
+            navigate("/login", {replace:true})
+        }}/>}
+
         <div className="signup-page">
             <div className="signup-card">
                 <h1>create your Tabletalk account</h1>
@@ -65,6 +89,8 @@ function Signup(){
                 </form>
             </div>
         </div>
+
+        </>
     )
 }
 

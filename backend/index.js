@@ -5,17 +5,21 @@ const app = express();
 
 const connectDB = require("./config/db") 
 const authRoute = require("./routes/authRoute")
+const cookieParser = require("cookie-parser") //so that backend can read the cookies send by browser.
 
 //middleware
-app.use(cors());
+app.use(cors({
+    origin:"http://localhost:5173",
+    credentials:true
+}));
 app.use(express.json()); //allws the backend to read json request bodies
+app.use(cookieParser())
 
-//basic route
+//basic routes
 app.get("/", (req,res)=>{
     res.send("TableTalk Backend is running");
 })
 
-//health check api
 app.get("/api/health", (req, res)=>{
     res.json({
         success: true,

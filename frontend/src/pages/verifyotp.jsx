@@ -1,5 +1,6 @@
 import {useLocation, useNavigate} from "react-router-dom"
 import {useState, useRef} from "react"
+import Alert from "../components/alert"
 
 function VerifyOTP(){
     const location = useLocation()
@@ -9,6 +10,8 @@ function VerifyOTP(){
     const inputRefs = useRef([])
 
     const navigate = useNavigate()
+
+    const [alert, setAlert] = useState(null)
 
     //handle typing inside the OTP boxes
     const handleChange = (value, index) => {
@@ -77,7 +80,10 @@ function VerifyOTP(){
             const data = await response.json()
             
             if(!response.ok || !data.success){
-                console.log(data.message)
+                setAlert({
+                    title:"OTP Verification failed.",
+                    message:data.message
+                })
                 return
             }
 
@@ -88,12 +94,30 @@ function VerifyOTP(){
         });
 
         }catch(error){
+            setAlert({
+                    title:"Something went wrong!",
+                    message:"Unable to connect to serve, please try again"
+                })
             console.log("Error: ", error)
         }
         
     }
 
     return(
+
+        <>
+
+        {alert && <Alert
+        title={alert.title}
+        message={alert.message}
+        onClose={()=>{
+            setAlert(null)
+        }}
+        confirmText="Try Again"
+        onConfirm={()=>{
+            setAlert(null)
+        }}/>}
+
         <div className="verify-otp/card">
             <h1>Check Your Email</h1>
             <p>A six-digit verification code is sent to <i>{email}</i></p>
@@ -130,6 +154,8 @@ function VerifyOTP(){
             </form>
             
         </div>
+
+        </>
     )
 }
 
