@@ -81,7 +81,6 @@ function VerifyOTP(){
             
             if(!response.ok || !data.success){
                 setAlert({
-                    title:"OTP Verification failed.",
                     message:data.message
                 })
                 return
@@ -95,7 +94,6 @@ function VerifyOTP(){
 
         }catch(error){
             setAlert({
-                    title:"Something went wrong!",
                     message:"Unable to connect to serve, please try again"
                 })
             console.log("Error: ", error)
@@ -108,7 +106,6 @@ function VerifyOTP(){
         <>
 
         {alert && <Alert
-        title={alert.title}
         message={alert.message}
         onClose={()=>{
             setAlert(null)
@@ -118,43 +115,51 @@ function VerifyOTP(){
             setAlert(null)
         }}/>}
 
-        <div className="verify-otp/card">
-            <h1>Check Your Email</h1>
-            <p>A six-digit verification code is sent to <i>{email}</i></p>
-            <form onSubmit={handleSubmit}>
-            <div>
-            {otp.map((digit, index)=>{
-                return <input
-                    required
-                    key={index}
-                    value={digit}
-                    maxLength={1}
-                    type="text"
-                    inputMode="numeric"
-                    ref={(element)=>{
-                        inputRefs.current[index] = element
-                    }}
-                    onChange={(e)=>{
-                        handleChange(e.target.value, index)
-                    }}
-                    onKeyDown={(e)=>{
-                        handleKeyDown(e, index)
-                    }}
-                    onPaste={(e)=>{
-                        handlePaste(e)
-                    }}
-                />
-            })
-            }
+        <div className="container d-flex min-vh-100 justify-content-center align-items-center">
+        <div className="card">
+            <div className="card-body">
+                <div className="d-flex flex-column align-items-center mb-3">
+                    <h2 className="card-title">Check Your Email</h2>
+                    <p className="card-text">A six-digit verification code is sent to <i><b>{email}</b></i></p>
+                </div>
+                <form onSubmit={handleSubmit} className="mb-3">
+                <div className="mb-3 d-flex justify-content-center">
+                {otp.map((digit, index)=>{
+                    return <input
+                        required
+                        key={index}
+                        value={digit}
+                        maxLength={1}
+                        type="text"
+                        className="form-control me-2"
+                        style={{width:"50px"}}
+                        inputMode="numeric"
+                        ref={(element)=>{
+                            inputRefs.current[index] = element
+                        }}
+                        onChange={(e)=>{
+                            handleChange(e.target.value, index)
+                        }}
+                        onKeyDown={(e)=>{
+                            handleKeyDown(e, index)
+                        }}
+                        onPaste={(e)=>{
+                            handlePaste(e)
+                        }}
+                    />
+                })
+                }
+                </div>
+
+                <button type="submit" className="btn btn-primary" style={{width:"100%"}}> 
+                    continue
+                </button>
+                </form>
+                
+                <p className="text-center"><b>Didn't recieve OTP?</b> Resend OTP</p>
             </div>
-
-            <button type="submit"> 
-                continue
-            </button>
-            </form>
-            
         </div>
-
+        </div>
         </>
     )
 }

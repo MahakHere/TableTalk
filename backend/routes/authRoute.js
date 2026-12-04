@@ -29,7 +29,7 @@ router.post("/auth/check-email", async(req, res)=>{
         if(existingUser){
             return res.status(409).json({
                 success:false,
-                message:"user already exists: please login"
+                message:"Account already exists, try logging in."
             })
         }
 

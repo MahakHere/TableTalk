@@ -56,7 +56,6 @@ function SignupForm(){
 
             if(!response.ok || !data.success){
                 setAlert({
-                    title:"Accout creation Failed.",
                     message:data.message
                 })
                 return;
@@ -66,7 +65,6 @@ function SignupForm(){
                        
         }catch(error){
             setAlert({
-                title:"Something went wrong!",
                 message:"Unable to connect to server, please try again."
             })
             console.log("Error: ", error)
@@ -79,8 +77,8 @@ function SignupForm(){
     // If email is not available
     if (!email) {
         return (
-            <div className="signup-form-page">
-                <div className="signup-form-card">
+            <div>
+                <div>
                     <h2>Signup session not found</h2>
                     <p>Please verify your email first.</p>
 
@@ -98,64 +96,72 @@ function SignupForm(){
         <>
 
         {alert && <Alert
-        title={alert.title}
         message={alert.message}
         onClose={()=>{
             setAlert(null)
         }}
         />}
 
-        <div className="signup-form">
-            <div className="signup-form-card">
-                <h1>Complete your profile</h1>
-                <p>Just a few more details to get started with TableTalk</p>
-                <form onSubmit={handleSubmit}>
-                    {/* full name */}
-                    <div>
-                        <label htmlFor="name">Full Name</label>
-                        <input
-                        type="text"
-                        id="name"
-                        placeholder="Enter your Full name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                        />
+        <div className="container d-flex justify-content-center align-items-center min-vh-100">
+            <div className="card">
+                <div className="card-body">
+                    <div className="d-flex flex-column align-items-center mb-3">
+                        <h2 className="card-title">Complete your profile</h2>
+                        <p className="card-text">Just a few more details to get started with TableTalk</p>
                     </div>
+                    <form onSubmit={handleSubmit}>
+                        {/* full name */}
+                        <div className="mb-3">
+                            <label htmlFor="name" className="form-label">Full Name</label>
+                            <input
+                            className="form-control"
+                            type="text"
+                            id="name"
+                            placeholder="Enter your Full name"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            required
+                            />
+                        </div>
 
-                    {/* password */}
-                    <div>
-                        <label htmlFor="password">Password</label>
-                        <input
-                        type="password"
-                        id="password"
-                        placeholder="Set your password"
-                        minLength={8}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        />
-                        <small>Password must contain atleast 8 digits</small>
-                    </div>
+                        {/* password */}
+                        <div className="mb-3">
+                            <label htmlFor="password" className="form-label">Password</label>
+                            <input
+                            className="form-control"
+                            type="password"
+                            id="password"
+                            placeholder="Set your password"
+                            minLength={8}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
+                            />
+                            <small>Password must contain atleast 8 digits</small>
+                        </div>
 
-                    {/* date of birth */}
-                    <div>
-                        <label htmlFor="dob">Date of Birth</label>
-                        <input
-                        type="date"
-                        id="dob"
-                        value={dateOfBirth}
-                        onChange={(e) => setDateOfBirth(e.target.value)}
-                        required
-                        />
-                    </div>
+                        {/* date of birth */}
+                        <div className="mb-3">
+                            <label htmlFor="dob" className="form-label">Date of Birth</label>
+                            <input
+                            className="form-control"
+                            type="date"
+                            id="dob"
+                            value={dateOfBirth}
+                            onChange={(e) => setDateOfBirth(e.target.value)}
+                            required
+                            />
+                        </div>
 
-                    {/* submit button */}
-                    <button type="submit"
-                    disabled={isSubmitting}>
-                        {isSubmitting? "Creating Account.." : "Create Account"}
-                    </button>
-                </form>
+                        {/* submit button */}
+                        <button type="submit"
+                        className="btn btn-primary"
+                        style={{width:"100%"}}
+                        disabled={isSubmitting}>
+                            {isSubmitting? "Creating Account.." : "Create Account"}
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
         </>
