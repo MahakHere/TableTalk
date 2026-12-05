@@ -1,0 +1,11 @@
+.sidebardb{
+    overflow: hidden;
+}
+
+.sidebardb.open{
+    width:250px
+}
+
+.sidebardb.close{
+    width:0
+}

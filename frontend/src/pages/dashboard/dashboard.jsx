@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
-import {useNavigate} from "react-router-dom"
-import Alert from "../components/alert"
+import {Outlet, useNavigate} from "react-router-dom"
+import Alert from "../../components/alert"
+import NavbarDB from "../../components/dashboard/navbar-db"
+import SidebarDB from "../../components/dashboard/sidebar-db"
 
 function Dashboard(){
     const [user, setUser] = useState(null)
@@ -9,6 +11,7 @@ function Dashboard(){
     const navigate = useNavigate()
 
     const [alert, setAlert] = useState(null)
+    const [isopen, setIsopen] = useState(false)
 
     useEffect(()=>{
         async function fetchUser(){
@@ -47,6 +50,10 @@ function Dashboard(){
         return null;
     }
 
+    const handleToggle = () =>{
+        setIsopen(!isopen)
+    }
+
     return(
         <>
 
@@ -62,9 +69,14 @@ function Dashboard(){
             navigate("/login", {replace:true})
         }}/>}
 
-        {user && <div>
-        <h1>welcome, {user.name}</h1>
-        <p>Email: {user.email}</p>
+        {user && <div className="d-flex">
+        <SidebarDB isopen={isopen}/>
+        <div>
+            <NavbarDB onToggle={handleToggle}/>
+            <div>
+                <Outlet/>
+            </div>
+        </div>
         </div>}
         </>
     )
