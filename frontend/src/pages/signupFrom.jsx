@@ -61,7 +61,10 @@ function SignupForm(){
                 return;
             }
 
-            navigate("/dashboard", {replace:true})
+            navigate("/dashboard", {replace:true, state:{
+                name,
+                email
+            }})
                        
         }catch(error){
             setAlert({

@@ -11,7 +11,7 @@ const sendOTPEmail = require("../utils/sendEmail")//email sending logic
 
 const authMiddleware = require("../middlewares/authMiddleware")
 
-router.post("/auth/check-email", async(req, res)=>{
+router.post("/check-email", async(req, res)=>{
     try{
         const {email} = req.body
 
@@ -65,7 +65,7 @@ router.post("/auth/check-email", async(req, res)=>{
 })
 
 //route to check whether otp is correct or not
-router.post("/auth/verify-otp", async(req, res)=>{
+router.post("/verify-otp", async(req, res)=>{
     try{
         const {enteredOTP, email} = req.body
 
@@ -142,7 +142,7 @@ router.post("/auth/verify-otp", async(req, res)=>{
     
 })
 
-router.post("/auth/complete-signup", async(req, res)=>{
+router.post("/complete-signup", async(req, res)=>{
     const {email, name, dateOfBirth, password} = req.body
 
     //validate the input
@@ -219,7 +219,7 @@ router.post("/auth/complete-signup", async(req, res)=>{
         httpOnly:true,
         secure:process.env.NODE_ENV === "production",
         sameSite:"lax",
-        maxAge:60*60*1000,
+        maxAge:4*60*60*1000,
         path:"/"
     })
 
@@ -236,7 +236,7 @@ router.post("/auth/complete-signup", async(req, res)=>{
 
 })
 
-router.get("/auth/me", authMiddleware, async(req,res)=>{ //authMiddleware verifies the JWT token and this route finds the user.
+router.get("/me", authMiddleware, async(req,res)=>{ //authMiddleware verifies the JWT token and this route finds the user.
 
     try{
     //find the user

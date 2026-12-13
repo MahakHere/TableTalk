@@ -13,6 +13,9 @@ import Profile from "./pages/dashboard/profile.jsx"
 import UpcomingMeets from "./pages/dashboard/meetings/upcoming.jsx"
 import PreviousMeets from "./pages/dashboard/meetings/previous.jsx"
 import PersonalRoom from "./pages/dashboard/meetings/personalRoom.jsx"
+import ScheduleMeet from "./pages/dashboard/scheduleMeet.jsx";
+import JoinMeet from "./pages/dashboard/joinMeet.jsx";
+import HostMeet from "./pages/dashboard/hostMeet.jsx";
 
 function App() {
   return (
@@ -28,10 +31,13 @@ function App() {
             <Route path="previous" element={<PreviousMeets/>}></Route>
             <Route path="personalRoom" element={<PersonalRoom/>}></Route>
           </Route>
+          <Route path="schedule" element={<ScheduleMeet/>}></Route>
           <Route path="recordings" element={<Recordings/>}></Route>
           <Route path="summaries" element={<Summaries/>}></Route>
           <Route path="profile" element={<Profile/>}></Route>
         </Route>
+        <Route path="join" element={<JoinMeet/>}></Route>
+        <Route path="host" element={<HostMeet/>}></Route>
         <Route path="/signup/verify-otp" element={<VerifyOTP/>}></Route>
         <Route path="/signup/signup-form" element={<SignupForm/>}></Route>
       </Routes>

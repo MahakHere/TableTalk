@@ -25,6 +25,12 @@ const userSchema = new mongoose.Schema({ //mongoose.schema() is a constructor
         required:true
     },
 
+    personalMeetingID:{
+        type:String,
+        unique:true,
+        sparse:true
+    },
+
     emailVerified:{
         type:Boolean,
         default:false
