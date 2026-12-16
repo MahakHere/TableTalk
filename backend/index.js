@@ -61,19 +61,19 @@ io.on("connection", (socket)=>{ //.on() is a event listener bascially "connectio
         socket.to(meetingID).emit("user-joined", socket.id)
     })
 
-    socket.on("sdp-offer", ({meetingID, offer})=>{
-        socket.to(meetingID).emit("recieve-offer", 
+    socket.on("sdp-offer", ({offer, to})=>{
+        socket.to(to).emit("recieve-offer", 
         {offer, from:socket.id})
     })
 
     socket.on("sdp-answer", ({answer, to})=>{
         console.log("Answer Recieved from:", socket.id)
 
-        io.to(to).emit("recieve-answer", answer)
+        io.to(to).emit("recieve-answer", {answer, from:socket.id})
     })
 
     socket.on("send-ice-candidate", ({candidate, to})=>{
-        io.to(to).emit("recieve-ice-candidate", candidate)
+        io.to(to).emit("recieve-ice-candidate", {candidate, from:socket.id})
     })
 })
 

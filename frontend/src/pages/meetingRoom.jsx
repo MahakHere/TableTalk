@@ -1,97 +1,84 @@
 import { useRef, useState, useEffect } from "react"
 import { socket } from "../services/signalingServer"
+import RemoteVideo from "../components/remoteVideo"
 
 function MeetingRoom() {
 
     const videoRef = useRef(null)
-    const remoteVideoRef = useRef(null)
+
     const [streams, setStreams] = useState(null);
     const [cameraOn, setCameraOn] = useState(true)
     const [micOn, setMicOn] = useState(true)
 
-    const peerConnectionRef = useRef(null)
-    const remoteSocketIDRef = useRef(null)
-    const pendingICEcandidatesRef = useRef([])
+    const peerConnectionsRef = useRef(new Map())
+    const pendingICEcandidatesRef = useRef(new Map())
+
+    const [remoteStreams, setRemoteStreams] = useState({})
+    const localStreamRef = useRef(null)
 
     useEffect(() => {
 
-        //creating a RTCPeerConnection.
-        const peerConnection = new RTCPeerConnection({
-            iceServers: [
-                {
-                    urls: "stun:stun.l.google.com:19302"
-                }
-            ]
-        });
+        //function to create the connection between the browsers.
+        const createPeerConnection = (remoteSocketID) => {
 
-        console.log(
-            "NEW PEER CONNECTION CREATED:",
-            peerConnection
-        )
-
-        peerConnectionRef.current = peerConnection;
-
-        //detect the connectionstatechange.
-        peerConnection.onconnectionstatechange = () => {
-            console.log(
-                "WEBRTC Connection State:", peerConnection.connectionState
-            )
-
-            console.log(
-                "ICE State:",
-                peerConnection.iceConnectionState
-            )
-
-            console.log(
-                "Signaling State:",
-                peerConnection.signalingState
-            )
-        }
-
-        //detect the iceconnectionstatechange
-        peerConnection.oniceconnectionstatechange = () => {
-
-            console.log(
-                "ICE changed:",
-                peerConnection.iceConnectionState
-            )
-
-        }
-
-        //detect the signalingconnectionstatechange
-        peerConnection.onsignalingstatechange = () => {
-
-            console.log(
-                "Signaling changed:",
-                peerConnection.signalingState
-            )
-
-        }
-
-        //recieve the other participants video.
-        peerConnection.ontrack = (event) => {
-
-            console.log("ONTRACK EVENT FIRED!")
-
-            console.log("Remote track received:", event.track)
-
-            remoteVideoRef.current.srcObject = event.streams[0]
-
-        }
-
-        //detect ICE candidates.
-        peerConnection.onicecandidate = (event) => {
-
-            if (event.candidate) {
-                const newCandidate = event.candidate
-
-                console.log("A new ICE candidate: ", newCandidate)
-
-                socket.emit("send-ice-candidate", {
-                    candidate: event.candidate,
-                    to: remoteSocketIDRef.current
-                })
+            if (peerConnectionsRef.current.has(remoteSocketID)) {
+                return peerConnectionsRef.current.get(remoteSocketID);
             }
+
+            //creating a RTCPeerConnection.
+            const peerConnection = new RTCPeerConnection({
+                iceServers: [
+                    {
+                        urls: "stun:stun.l.google.com:19302"
+                    }
+                ]
+            });
+
+            peerConnectionsRef.current.set(
+                remoteSocketID,
+                peerConnection
+            )
+
+            //detect the ice candidate
+            peerConnection.onicecandidate = (event) => {
+
+                if (event.candidate) {
+                    const newCandidate = event.candidate
+
+                    console.log("A new ICE candidate: ", newCandidate)
+
+                    socket.emit("send-ice-candidate", {
+                        candidate: event.candidate,
+                        to: remoteSocketID
+                    })
+                }
+            }
+
+            //recieve the remote video streams using onTrack.
+            peerConnection.ontrack = (event) => {
+
+                console.log("ONTRACK EVENT FIRED!")
+
+                console.log("Remote track received:", event.track)
+
+                setRemoteStreams((previousStreams) => ({
+                    ...previousStreams,
+                    [remoteSocketID]: event.streams[0]
+                }))
+
+            }
+
+            //send the localstreams to the connected browser.
+            if (localStreamRef.current) {
+
+                localStreamRef.current.getTracks().forEach((track) => {
+                    peerConnection.addTrack(track, localStreamRef.current);
+                });
+
+            }
+
+            return peerConnection
+
         }
 
         //event handlers
@@ -104,14 +91,14 @@ function MeetingRoom() {
         }
 
         //handle user-joined
-        const handleUserJoined = async(newUserSocketID) => {
+        const handleUserJoined = async (newUserSocketID) => {
             console.log("A new User Joined:", newUserSocketID)
 
-            remoteSocketIDRef.current = newUserSocketID
+            if (peerConnectionsRef.current.has(newUserSocketID)) {
+                return;
+            }
 
-            const peerConnection = peerConnectionRef.current
-
-            console.log("Local senders:", peerConnection.getSenders().map(sender => sender.track?.kind))
+            const peerConnection = createPeerConnection(newUserSocketID)
 
             //create a offer
             const offer = await peerConnection.createOffer()
@@ -119,9 +106,11 @@ function MeetingRoom() {
             //store offer in local description
             await peerConnection.setLocalDescription(offer)
 
+            console.log("Sending offer to:", newUserSocketID)
+
             socket.emit("sdp-offer", {
                 offer: offer,
-                meetingID: "TT123"
+                to: newUserSocketID
             })
         }
 
@@ -129,21 +118,21 @@ function MeetingRoom() {
         const handleRecieveOffer = async ({ offer, from }) => {
             console.log("Offer recieved from:", from)
 
-            remoteSocketIDRef.current = from
+            let peerConnection = peerConnectionsRef.current.get(from);
+
+            if (!peerConnection) {
+                console.log("Creating peer connection for", from)
+                peerConnection = createPeerConnection(from);
+            }
+
+            console.log("Peer connection created", peerConnection)
 
             //store BrowerAs offer
             await peerConnection.setRemoteDescription(offer)
 
-            console.log(
-                "Remote transceivers:",
-                peerConnection.getTransceivers().map(t => ({
-                    kind: t.receiver.track.kind,
-                    direction: t.direction,
-                    currentDirection: t.currentDirection
-                }))
-            )
+            const pendingCandidates = pendingICEcandidatesRef.current.get(from) || []
 
-            for (const candidate of pendingICEcandidatesRef.current) {
+            for (const candidate of pendingCandidates) {
                 await peerConnection.addIceCandidate(
                     new RTCIceCandidate(candidate)
                 )
@@ -151,7 +140,7 @@ function MeetingRoom() {
 
             console.log("Stored candidates added successfully")
 
-            pendingICEcandidatesRef.current = []
+            pendingICEcandidatesRef.current.delete(from)
 
             //create a answer
             const answer = await peerConnection.createAnswer()
@@ -169,11 +158,30 @@ function MeetingRoom() {
         }
 
         //handle recieve-ice-candidate
-        const handleRecieveIceCandidate = async (candidate) => {
-            console.log("ICE candidate recieved:", candidate)
+        const handleRecieveIceCandidate = async ({ candidate, from }) => {
+            console.log("ICE candidate recieved from:", from)
+
+            const peerConnection = peerConnectionsRef.current.get(from)
+
+            if (!peerConnection) {
+                if (!pendingICEcandidatesRef.current.has(from)) {
+                    pendingICEcandidatesRef.current.set(from, []);
+                }
+
+                pendingICEcandidatesRef.current.get(from).push(candidate);
+
+                console.log("Candidate stored until peer connection is created.");
+
+                return;
+            }
+
 
             if (!peerConnection.remoteDescription) {
-                pendingICEcandidatesRef.current.push(candidate)
+                if (!pendingICEcandidatesRef.current.has(from)) {
+                    pendingICEcandidatesRef.current.set(from, []);
+                }
+
+                pendingICEcandidatesRef.current.get(from).push(candidate)
 
                 console.log("Candidate stored for later.")
                 return
@@ -187,13 +195,23 @@ function MeetingRoom() {
             console.log("ICE candidate added successfully!")
         }
 
-        const handleRecieveAnswer = async (answer) => {
-            const peerConnection = peerConnectionRef.current;
+        const handleRecieveAnswer = async ({ answer, from }) => {
+            const peerConnection = peerConnectionsRef.current.get(from);
+
+            if (!peerConnection) {
+                console.log("Peer connection not found:", from);
+                return;
+            }
+
+            if (peerConnection.signalingState !== "have-local-offer") {
+                console.log("Unexpected signaling state:", peerConnection.signalingState);
+                return;
+            }
 
             await peerConnection.setRemoteDescription(answer);
 
             console.log("Answer received and set!");
-        }
+        };
 
         //detect connection of a new user and send meetingID to join that particular room in signaling server.
         socket.on("connect", handleConnect)
@@ -211,7 +229,7 @@ function MeetingRoom() {
         socket.on("recieve-ice-candidate", handleRecieveIceCandidate)
 
         //cleanup function
-        return () =>{
+        return () => {
             console.log("Cleaning up MeetingRoom<3")
 
             socket.off("connect", handleConnect)
@@ -220,9 +238,14 @@ function MeetingRoom() {
             socket.off("recieve-answer", handleRecieveAnswer)
             socket.off("recieve-ice-candidate", handleRecieveIceCandidate)
 
-            peerConnection.close()
+            peerConnectionsRef.current.forEach((peerConnection) => {
+                peerConnection.close()
+            })
 
-            peerConnectionRef.current = null
+
+            peerConnectionsRef.current.clear()
+
+            pendingICEcandidatesRef.current.clear();
         }
 
     }, [])
@@ -234,19 +257,19 @@ function MeetingRoom() {
                 audio: true
             });
 
-            videoRef.current.srcObject = mediastream
-            setStreams(mediastream)
+            localStreamRef.current = mediastream
 
-            console.log(mediastream.getTracks());
-            console.log(mediastream.getVideoTracks());
-            console.log(mediastream.getAudioTracks());
+            //adding streams if they were not added initially
+            peerConnectionsRef.current.forEach((peerConnection) => {
 
-            const peerConnection = peerConnectionRef.current;
+                mediastream.getTracks().forEach((track) => {
+                    peerConnection.addTrack(track, mediastream);
+                });
 
-            mediastream.getTracks().forEach((track) => {
-                peerConnection.addTrack(track, mediastream);
             });
 
+            setStreams(mediastream);
+            videoRef.current.srcObject = mediastream;
             socket.connect() //initiate the connection
 
         } catch (err) {
@@ -285,28 +308,35 @@ function MeetingRoom() {
     }
 
     return (
-        <div>
-            <h2>My Meeting Room</h2>
+            <div className="row flex-shrink-0 h-100">
+ 
+                {/* header */}
+                <div className="row h-10">
+                    <h2 className="col-12">Meeting Details</h2>
+                </div>
 
-            <video
-                ref={videoRef}
-                autoPlay
-                width="500px" />
+                {/* Main video Area */}
+                <div className="row container-fuild h-80">
+                    <div className="col-6 h-50">
+                        <video
+                        ref={videoRef}
+                        autoPlay/>
+                    </div>
+                    {Object.entries(remoteStreams).map(([socketID, stream]) => {
+                        return <div className="col-6 h-50"><RemoteVideo stream={stream} key={socketID}/></div>
+                    })}         
+                </div>
 
+                {/* bottom */}
+                <div className="row h-10">
+                    <h2 className="col-12">Meeting Features</h2>
 
-            <video
-                ref={remoteVideoRef}
-                autoPlay
-                playsInline
-            />
-
-            <br />
-
-            <button onClick={startCamera}>Start Camera and Microphone</button>
-            <button onClick={stopCamera}>Stop Camera and Microphone</button>
-            <button onClick={toggleCamera}>{cameraOn ? "Turn off Camera" : "Turn on Camera"}</button>
-            <button onClick={toggleMic}>{micOn ? "Mute" : "UnMute"}</button>
-        </div>
+                    <button onClick={startCamera} className="col-3">Start Camera and Microphone</button>
+                    <button onClick={stopCamera} className="col-3">Stop Camera and Microphone</button>
+                    <button onClick={toggleCamera} className="col-3">{cameraOn ? "Turn off Camera" : "Turn on Camera"}</button>
+                    <button onClick={toggleMic} className="col-3">{micOn ? "Mute" : "UnMute"}</button>
+                </div>
+            </div>
     )
 }
 
