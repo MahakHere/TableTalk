@@ -1,12 +1,26 @@
 const cors = require("cors");
 require("dotenv").config(); //config() is a method in dotenv it reads the .env file and load its variables into process.env
 const express = require("express");
-const app = express();
+const app = express(); //till now app was handling our http requests and routes.
 
 const connectDB = require("./config/db") 
 const authRoute = require("./routes/authRoute")
 const meetingRoute = require("./routes/meetingRoute")
 const cookieParser = require("cookie-parser") //so that backend can read the cookies send by browser.
+
+const http = require("http")
+const {Server} = require("socket.io")
+
+//create a http server
+const server = http.createServer(app)
+
+//attach socket IO to server
+const io = new Server(server, {
+    cors:{
+        origin:"http://localhost:5173",
+        credentials:true
+    }
+})
 
 //middleware
 app.use(cors({
@@ -34,6 +48,36 @@ app.use("/api/auth", authRoute)
 //meeting routes
 app.use("/api/meetings", meetingRoute)
 
+//Listening for a new Connection.
+io.on("connection", (socket)=>{ //.on() is a event listener bascially "connection" is event so on occurence of this event execute this callback function.
+    console.log("User Connected:", socket.id)
+
+    //on connecting join to a room with a meetingID sent by frontend.
+    socket.on("join-meeting", (meetingID)=>{
+
+        socket.join(meetingID)
+        console.log(`${socket.id} Joined Meeting ${meetingID}`)
+
+        socket.to(meetingID).emit("user-joined", socket.id)
+    })
+
+    socket.on("sdp-offer", ({meetingID, offer})=>{
+        socket.to(meetingID).emit("recieve-offer", 
+        {offer, from:socket.id})
+    })
+
+    socket.on("sdp-answer", ({answer, to})=>{
+        console.log("Answer Recieved from:", socket.id)
+
+        io.to(to).emit("recieve-answer", answer)
+    })
+
+    socket.on("send-ice-candidate", ({candidate, to})=>{
+        io.to(to).emit("recieve-ice-candidate", candidate)
+    })
+})
+
+
 //starting the server
 const PORT = process.env.PORT || 8080
 
@@ -41,7 +85,7 @@ async function startServer(){
     try{
         await connectDB();
 
-        app.listen(PORT, ()=>{
+        server.listen(PORT, ()=>{
             console.log(`TableTalk server is running on port ${PORT}`)
         })
     }catch(err){

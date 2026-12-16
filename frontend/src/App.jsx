@@ -16,6 +16,7 @@ import PersonalRoom from "./pages/dashboard/meetings/personalRoom.jsx"
 import ScheduleMeet from "./pages/dashboard/scheduleMeet.jsx";
 import JoinMeet from "./pages/dashboard/joinMeet.jsx";
 import HostMeet from "./pages/dashboard/hostMeet.jsx";
+import MeetingRoom from "./pages/meetingRoom.jsx";
 
 function App() {
   return (
@@ -40,6 +41,7 @@ function App() {
         <Route path="host" element={<HostMeet/>}></Route>
         <Route path="/signup/verify-otp" element={<VerifyOTP/>}></Route>
         <Route path="/signup/signup-form" element={<SignupForm/>}></Route>
+        <Route path="/test-meetingRoom" element={<MeetingRoom/>}></Route>
       </Routes>
     </BrowserRouter>
   )
