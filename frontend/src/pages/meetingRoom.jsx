@@ -2,6 +2,11 @@ import { useRef, useState, useEffect } from "react"
 import { socket } from "../services/signalingServer"
 import RemoteVideo from "../components/remoteVideo"
 
+//icons
+import { FaVideo, FaVideoSlash, FaMicrophone, FaMicrophoneSlash } from "react-icons/fa";
+import { MdCallEnd } from "react-icons/md";
+import { LuAudioLines } from "react-icons/lu";
+
 function MeetingRoom() {
 
     const videoRef = useRef(null)
@@ -15,6 +20,8 @@ function MeetingRoom() {
 
     const [remoteStreams, setRemoteStreams] = useState({})
     const localStreamRef = useRef(null)
+
+    const [remoteMicStatus, setRemoteMicStatus] = useState({})
 
     useEffect(() => {
 
@@ -112,6 +119,12 @@ function MeetingRoom() {
                 offer: offer,
                 to: newUserSocketID
             })
+
+            // Send current microphone status to the new participant
+            socket.emit("send-updated-mic-status", {
+                micOn,
+                to: newUserSocketID
+            });
         }
 
         //handle recieve-offer
@@ -239,7 +252,7 @@ function MeetingRoom() {
             pendingICEcandidatesRef.current.delete(disconnectedSocketID)
         }
 
-        const handleMyOwnDisconnect = () =>{
+        const handleMyOwnDisconnect = () => {
             //clear remote streams
             setRemoteStreams({})
 
@@ -247,12 +260,32 @@ function MeetingRoom() {
             pendingICEcandidatesRef.current.clear()
 
             //clear all the peerConnections
-            peerConnectionsRef.current.forEach(peerConnection=>{
+            peerConnectionsRef.current.forEach(peerConnection => {
                 peerConnection.close()
             })
 
             peerConnectionsRef.current.clear()
         }
+
+        //handle remote mic status
+        const handleRemoteMicStatus = ({ micOn, from }) => {
+
+            console.log("YO mic status recieved by frontend.")
+
+            setRemoteMicStatus(previousStatus => ({
+                ...previousStatus,
+                [from]: micOn
+            }));
+        }
+
+        const handle = (existingUsers) => {
+                existingUsers.forEach(userID => {
+                    socket.emit("send-updated-mic-status", {
+                        micOn,
+                        to: userID
+                    });
+                });
+            }
 
         //detect connection of a new user and send meetingID to join that particular room in signaling server.
         socket.on("connect", handleConnect)
@@ -272,7 +305,14 @@ function MeetingRoom() {
         //recieve notification when a user disconnects
         socket.on("user-disconnected", handleOtherUserDisconnect)
 
+        //handle disconnect
         socket.on("disconnect", handleMyOwnDisconnect)
+
+        //handle remote mic status change
+        console.log("Registering mic listener");
+        socket.on("recieve-mic-status", handleRemoteMicStatus)
+
+        socket.on("existing-users", handle);
 
         //cleanup function
         return () => {
@@ -353,6 +393,7 @@ function MeetingRoom() {
         console.log(audioTrack)
         audioTrack.enabled = !audioTrack.enabled
         setMicOn(audioTrack.enabled)
+        socket.emit("mic-status-changed", audioTrack.enabled)
     }
 
     const handleLeaveMeeting = () => {
@@ -374,37 +415,56 @@ function MeetingRoom() {
         socket.disconnect() //frontend disconnects from signaling server.
     }
 
+    const participantCount = Object.keys(remoteStreams).length + 1;
+
+    const columns = Math.ceil(Math.sqrt(participantCount));
+
+    const rows = Math.ceil(participantCount / columns);
+
     return (
-        <div className="row flex-shrink-0 h-100">
+        <div className="d-flex flex-column vh-100 bg-dark text-white">
 
             {/* header */}
-            <div className="row h-10">
-                <h2 className="col-12">Meeting Details</h2>
+            <div className="text-center p-3 border-bottom" style={{ height: "8%" }}>
+                <p>Meeting Details</p>
             </div>
 
             {/* Main video Area */}
-            <div className="row container-fuild h-80">
-                <div className="col-6 h-50">
+
+            <div style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                gap: "12px",
+                height: "79%"
+            }} className="m-2">
+
+                <div className="position-relative rounded-3 overflow-hidden">
                     <video
                         ref={videoRef}
-                        autoPlay />
+                        autoPlay
+                        style={{ objectFit: "cover" }}
+                        className="w-100 h-100" />
+
+                    {videoRef.current && <span className="position-absolute bottom-0 start-0 m-2" style={{ fontSize: "20px", color: "white" }}>You</span>}
+                    {videoRef.current && <span className="position-absolute top-0 end-0 m-2" style={{ fontSize: "20px", color: "black" }}>{micOn ? <LuAudioLines /> : <FaMicrophoneSlash />}</span>}
                 </div>
+
                 {Object.entries(remoteStreams).map(([socketID, stream]) => {
-                    return <div className="col-6 h-50"><RemoteVideo stream={stream} key={socketID} /></div>
+                    return <RemoteVideo stream={stream}
+                        micOn={remoteMicStatus[socketID]} key={socketID} />
                 })}
             </div>
 
             {/* bottom */}
-            <div className="row h-10">
-                <h2 className="col-12">Meeting Features</h2>
+            <div className="p-3 border-top d-flex justify-content-center align-items-center">
 
-                <button onClick={startCamera} className="col-3">Start Camera and Microphone</button>
-                <button onClick={stopCamera} className="col-3">Stop Camera and Microphone</button>
-                <button onClick={toggleCamera} className="col-3">{cameraOn ? "Turn off Camera" : "Turn on Camera"}</button>
-                <button onClick={toggleMic} className="col-3">{micOn ? "Mute" : "UnMute"}</button>
+                <button onClick={startCamera} className="btn btn-light ms-3 me-3">Start Camera and Microphone</button>
+                <button onClick={stopCamera} className="btn btn-light ms-3 me-3">Stop Camera and Microphone</button>
+                <button onClick={toggleCamera} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}>{cameraOn ? <FaVideo /> : <FaVideoSlash />}</button>
+                <button onClick={toggleMic} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}>{micOn ? <FaMicrophone /> : <FaMicrophoneSlash />}</button>
+                <button type="button" onClick={handleLeaveMeeting} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}><MdCallEnd /></button>
             </div>
-
-            <button type="button" onClick={handleLeaveMeeting}>Leave Meeting</button>
         </div>
     )
 }
