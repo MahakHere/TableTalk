@@ -213,6 +213,47 @@ function MeetingRoom() {
             console.log("Answer received and set!");
         };
 
+        const handleOtherUserDisconnect = (disconnectedSocketID) => {
+            console.log("User disconnected: ", disconnectedSocketID)
+
+            const peerConnection = peerConnectionsRef.current.get(disconnectedSocketID)
+
+            if (peerConnection) {
+                //this closes the connection
+                peerConnection.close()
+
+                //now removing the socket id from peerConnectionsRef list
+                peerConnectionsRef.current.delete(disconnectedSocketID)
+            }
+
+            //removing from the stream list.
+            setRemoteStreams((previousStreams) => {
+                const previousStreamsArray = Object.entries(previousStreams)
+
+                const remaining = previousStreamsArray.filter(([socketID, stream]) => socketID != disconnectedSocketID)
+
+                return Object.fromEntries(remaining)
+            })
+
+            //remove from the ice candidate list.
+            pendingICEcandidatesRef.current.delete(disconnectedSocketID)
+        }
+
+        const handleMyOwnDisconnect = () =>{
+            //clear remote streams
+            setRemoteStreams({})
+
+            //clear pending ice candidates
+            pendingICEcandidatesRef.current.clear()
+
+            //clear all the peerConnections
+            peerConnectionsRef.current.forEach(peerConnection=>{
+                peerConnection.close()
+            })
+
+            peerConnectionsRef.current.clear()
+        }
+
         //detect connection of a new user and send meetingID to join that particular room in signaling server.
         socket.on("connect", handleConnect)
 
@@ -228,6 +269,11 @@ function MeetingRoom() {
         //detect recieved candidates from other browser.
         socket.on("recieve-ice-candidate", handleRecieveIceCandidate)
 
+        //recieve notification when a user disconnects
+        socket.on("user-disconnected", handleOtherUserDisconnect)
+
+        socket.on("disconnect", handleMyOwnDisconnect)
+
         //cleanup function
         return () => {
             console.log("Cleaning up MeetingRoom<3")
@@ -237,6 +283,8 @@ function MeetingRoom() {
             socket.off("recieve-offer", handleRecieveOffer)
             socket.off("recieve-answer", handleRecieveAnswer)
             socket.off("recieve-ice-candidate", handleRecieveIceCandidate)
+            socket.off("user-disconnected", handleOtherUserDisconnect)
+            socket.off("disconnect", handleMyOwnDisconnect)
 
             peerConnectionsRef.current.forEach((peerConnection) => {
                 peerConnection.close()
@@ -307,36 +355,57 @@ function MeetingRoom() {
         setMicOn(audioTrack.enabled)
     }
 
+    const handleLeaveMeeting = () => {
+
+        //remove the peerConnection
+        peerConnectionsRef.current.forEach(peerConnection => {
+            peerConnection.close()
+        })
+
+        peerConnectionsRef.current.clear()
+
+        //clear the pending ICE candidates
+        pendingICEcandidatesRef.current.clear
+
+        //set remote streams empty
+        setRemoteStreams({})
+
+        stopCamera() //stops the camera and microphone
+        socket.disconnect() //frontend disconnects from signaling server.
+    }
+
     return (
-            <div className="row flex-shrink-0 h-100">
- 
-                {/* header */}
-                <div className="row h-10">
-                    <h2 className="col-12">Meeting Details</h2>
-                </div>
+        <div className="row flex-shrink-0 h-100">
 
-                {/* Main video Area */}
-                <div className="row container-fuild h-80">
-                    <div className="col-6 h-50">
-                        <video
-                        ref={videoRef}
-                        autoPlay/>
-                    </div>
-                    {Object.entries(remoteStreams).map(([socketID, stream]) => {
-                        return <div className="col-6 h-50"><RemoteVideo stream={stream} key={socketID}/></div>
-                    })}         
-                </div>
-
-                {/* bottom */}
-                <div className="row h-10">
-                    <h2 className="col-12">Meeting Features</h2>
-
-                    <button onClick={startCamera} className="col-3">Start Camera and Microphone</button>
-                    <button onClick={stopCamera} className="col-3">Stop Camera and Microphone</button>
-                    <button onClick={toggleCamera} className="col-3">{cameraOn ? "Turn off Camera" : "Turn on Camera"}</button>
-                    <button onClick={toggleMic} className="col-3">{micOn ? "Mute" : "UnMute"}</button>
-                </div>
+            {/* header */}
+            <div className="row h-10">
+                <h2 className="col-12">Meeting Details</h2>
             </div>
+
+            {/* Main video Area */}
+            <div className="row container-fuild h-80">
+                <div className="col-6 h-50">
+                    <video
+                        ref={videoRef}
+                        autoPlay />
+                </div>
+                {Object.entries(remoteStreams).map(([socketID, stream]) => {
+                    return <div className="col-6 h-50"><RemoteVideo stream={stream} key={socketID} /></div>
+                })}
+            </div>
+
+            {/* bottom */}
+            <div className="row h-10">
+                <h2 className="col-12">Meeting Features</h2>
+
+                <button onClick={startCamera} className="col-3">Start Camera and Microphone</button>
+                <button onClick={stopCamera} className="col-3">Stop Camera and Microphone</button>
+                <button onClick={toggleCamera} className="col-3">{cameraOn ? "Turn off Camera" : "Turn on Camera"}</button>
+                <button onClick={toggleMic} className="col-3">{micOn ? "Mute" : "UnMute"}</button>
+            </div>
+
+            <button type="button" onClick={handleLeaveMeeting}>Leave Meeting</button>
+        </div>
     )
 }
 

@@ -53,7 +53,10 @@ io.on("connection", (socket)=>{ //.on() is a event listener bascially "connectio
     console.log("User Connected:", socket.id)
 
     //on connecting join to a room with a meetingID sent by frontend.
+    var meetingIDVal
     socket.on("join-meeting", (meetingID)=>{
+
+        meetingIDVal = meetingID
 
         socket.join(meetingID)
         console.log(`${socket.id} Joined Meeting ${meetingID}`)
@@ -74,6 +77,15 @@ io.on("connection", (socket)=>{ //.on() is a event listener bascially "connectio
 
     socket.on("send-ice-candidate", ({candidate, to})=>{
         io.to(to).emit("recieve-ice-candidate", {candidate, from:socket.id})
+    })
+
+    socket.on("disconnect", ()=>{
+        console.log("User disconnected", socket.id)
+
+        //send disconnected notification to every one in the meeting Room.
+        if(meetingIDVal){
+            socket.to(meetingIDVal).emit("user-disconnected", socket.id)
+        }      
     })
 })
 
