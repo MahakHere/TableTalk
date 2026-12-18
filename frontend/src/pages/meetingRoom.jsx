@@ -6,6 +6,7 @@ import RemoteVideo from "../components/remoteVideo"
 import { FaVideo, FaVideoSlash, FaMicrophone, FaMicrophoneSlash } from "react-icons/fa";
 import { MdCallEnd } from "react-icons/md";
 import { LuAudioLines } from "react-icons/lu";
+import { IoChatbubbleSharp } from "react-icons/io5";
 
 function MeetingRoom() {
 
@@ -22,6 +23,12 @@ function MeetingRoom() {
     const localStreamRef = useRef(null)
 
     const [remoteMicStatus, setRemoteMicStatus] = useState({})
+
+    //chat useStates
+    const [showChat, setShowChat] = useState(false)
+    const [message, setMessage] = useState("")
+    const [messages, setMessages] = useState([])
+
 
     useEffect(() => {
 
@@ -287,6 +294,16 @@ function MeetingRoom() {
                 });
             }
 
+        const handleRecieveMessage = (data) =>{
+
+            console.log("Message Recieved: ",data.message)
+
+            setMessages((prevMessages)=>[
+                ...prevMessages,
+                data
+            ])
+        }
+
         //detect connection of a new user and send meetingID to join that particular room in signaling server.
         socket.on("connect", handleConnect)
 
@@ -314,6 +331,9 @@ function MeetingRoom() {
 
         socket.on("existing-users", handle);
 
+        //chat
+        socket.on("recieve-message", handleRecieveMessage)
+
         //cleanup function
         return () => {
             console.log("Cleaning up MeetingRoom<3")
@@ -325,6 +345,9 @@ function MeetingRoom() {
             socket.off("recieve-ice-candidate", handleRecieveIceCandidate)
             socket.off("user-disconnected", handleOtherUserDisconnect)
             socket.off("disconnect", handleMyOwnDisconnect)
+
+            //chat 
+            socket.off("recieve-message", handleRecieveMessage)
 
             peerConnectionsRef.current.forEach((peerConnection) => {
                 peerConnection.close()
@@ -415,6 +438,22 @@ function MeetingRoom() {
         socket.disconnect() //frontend disconnects from signaling server.
     }
 
+    //chat control handlers
+    const handleChat = () =>{
+        setShowChat(!showChat)
+    }
+
+    const handleMessage = (e)=>{
+        e.preventDefault()
+
+        if (message.trim() === "") return
+
+        socket.emit("send-message", message)
+
+        console.log("Message: ", message)
+        setMessage("")
+    }
+
     const participantCount = Object.keys(remoteStreams).length + 1;
 
     const columns = Math.ceil(Math.sqrt(participantCount));
@@ -422,49 +461,69 @@ function MeetingRoom() {
     const rows = Math.ceil(participantCount / columns);
 
     return (
-        <div className="d-flex flex-column vh-100 bg-dark text-white">
+        <div className="d-flex flex-row bg-dark">
+            <div className="d-flex flex-column vh-100 bg-dark text-white flex-grow-1">
 
-            {/* header */}
-            <div className="text-center p-3 border-bottom" style={{ height: "8%" }}>
-                <p>Meeting Details</p>
-            </div>
-
-            {/* Main video Area */}
-
-            <div style={{
-                display: "grid",
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-                gap: "12px",
-                height: "79%"
-            }} className="m-2">
-
-                <div className="position-relative rounded-3 overflow-hidden">
-                    <video
-                        ref={videoRef}
-                        autoPlay
-                        style={{ objectFit: "cover" }}
-                        className="w-100 h-100" />
-
-                    {videoRef.current && <span className="position-absolute bottom-0 start-0 m-2" style={{ fontSize: "20px", color: "white" }}>You</span>}
-                    {videoRef.current && <span className="position-absolute top-0 end-0 m-2" style={{ fontSize: "20px", color: "black" }}>{micOn ? <LuAudioLines /> : <FaMicrophoneSlash />}</span>}
+                {/* header */}
+                <div className="text-center p-3 border-bottom" style={{ height: "8%" }}>
+                    <p>Meeting Details</p>
                 </div>
 
-                {Object.entries(remoteStreams).map(([socketID, stream]) => {
-                    return <RemoteVideo stream={stream}
-                        micOn={remoteMicStatus[socketID]} key={socketID} />
-                })}
+                {/* Main video Area */}
+
+                <div style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                    gap: "12px",
+                    height: "79%"
+                }} className="m-2">
+
+                    <div className="position-relative rounded-3 overflow-hidden">
+                        <video
+                            ref={videoRef}
+                            autoPlay
+                            style={{ objectFit: "cover" }}
+                            className="w-100 h-100" />
+
+                        {videoRef.current && <span className="position-absolute bottom-0 start-0 m-2" style={{ fontSize: "20px", color: "white" }}>You</span>}
+                        {videoRef.current && <span className="position-absolute top-0 end-0 m-2" style={{ fontSize: "20px", color: "black" }}>{micOn ? <LuAudioLines /> : <FaMicrophoneSlash />}</span>}
+                    </div>
+
+                    {Object.entries(remoteStreams).map(([socketID, stream]) => {
+                        return <RemoteVideo stream={stream}
+                            micOn={remoteMicStatus[socketID]} key={socketID} />
+                    })}
+                </div>
+
+                {/* bottom */}
+                <div className="p-3 border-top d-flex justify-content-center align-items-center">
+
+                    <button onClick={startCamera} className="btn btn-light ms-3 me-3">Start Camera and Microphone</button>
+                    <button onClick={stopCamera} className="btn btn-light ms-3 me-3">Stop Camera and Microphone</button>
+                    <button onClick={toggleCamera} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}>{cameraOn ? <FaVideo /> : <FaVideoSlash />}</button>
+                    <button onClick={toggleMic} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}>{micOn ? <FaMicrophone /> : <FaMicrophoneSlash />}</button>
+                    <button type="button" onClick={handleLeaveMeeting} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}><MdCallEnd /></button>
+                    <button type="button" onClick={handleChat} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}><IoChatbubbleSharp /></button>
+                </div>
             </div>
 
-            {/* bottom */}
-            <div className="p-3 border-top d-flex justify-content-center align-items-center">
-
-                <button onClick={startCamera} className="btn btn-light ms-3 me-3">Start Camera and Microphone</button>
-                <button onClick={stopCamera} className="btn btn-light ms-3 me-3">Stop Camera and Microphone</button>
-                <button onClick={toggleCamera} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}>{cameraOn ? <FaVideo /> : <FaVideoSlash />}</button>
-                <button onClick={toggleMic} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}>{micOn ? <FaMicrophone /> : <FaMicrophoneSlash />}</button>
-                <button type="button" onClick={handleLeaveMeeting} className="rounded-circle d-flex align-items-center justify-content-center border-0 ms-3 me-3" style={{ height: "40px", width: "40px", fontSize: "23px" }}><MdCallEnd /></button>
-            </div>
+             {showChat && <div className="d-flex flex-column rounded-start-4 bg-light position-relative" style={{width:"300px", height:"100vh"}}>
+                    <h3 className="m-3 border-bottom text-secondary flex-shrink-0">Chats</h3>
+                    <div className="p-3 flex-grow-1 overflow-auto ">
+                        {messages.map((data, index)=>{
+                            return <p key={index}>{data.from == socket.id ? "You": "Participant"}: {data.message}</p>
+                        })}
+                    </div>
+                    <form className=" w-100 p-3 flex-shrink-0" onSubmit={handleMessage}>
+                        <input 
+                        type="text" 
+                        placeholder="Type Something..." 
+                        className="form-control"
+                        value={message}
+                        onChange={(e)=>setMessage(e.target.value)}></input>
+                    </form>
+             </div>}    
         </div>
     )
 }

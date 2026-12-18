@@ -113,6 +113,10 @@ io.on("connection", (socket) => { //.on() is a event listener bascially "connect
         });
     });
 
+    socket.on("send-message", (message)=>{
+        io.to(meetingIDVal).emit("recieve-message", {message, from:socket.id})
+    })
+
 })
 
 
