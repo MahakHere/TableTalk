@@ -6,6 +6,7 @@ const app = express(); //till now app was handling our http requests and routes.
 const connectDB = require("./config/db")
 const authRoute = require("./routes/authRoute")
 const meetingRoute = require("./routes/meetingRoute")
+const loginRoute = require("./routes/loginRoute")
 const cookieParser = require("cookie-parser") //so that backend can read the cookies send by browser.
 
 const http = require("http")
@@ -44,6 +45,9 @@ app.get("/api/health", (req, res) => {
 
 //authentication Route
 app.use("/api/auth", authRoute)
+
+//login route
+app.use("/api", loginRoute)
 
 //meeting routes
 app.use("/api/meetings", meetingRoute)
@@ -118,7 +122,6 @@ io.on("connection", (socket) => { //.on() is a event listener bascially "connect
     })
 
 })
-
 
 //starting the server
 const PORT = process.env.PORT || 8080
